@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FishWords 🐠</title>
+<style>
+  body {
+    font-family: "Poppins", "Noto Sans JP", sans-serif;
+    background: linear-gradient(135deg, #b2f7ef, #eff7b2);
+    color: #333;
+    margin: 0;
+    text-align: center;
+  }
+  h1 {
+    font-size: 2.2em;
+    margin-top: 40px;
+    color: #2e7d32;
+  }
+  .container {
+    max-width: 500px;
+    margin: 40px auto;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    padding: 30px;
+  }
+  .question {
+    font-size: 1.3em;
+    margin-bottom: 20px;
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .choice {
+    background: #d9fdd3;
+    border: none;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .choice:hover {
+    background: #a5f3a1;
+  }
+  .correct {
+    background: #a5f3a1 !important;
+    animation: pop 0.3s ease;
+  }
+  .wrong {
+    background: #f6b0b0 !important;
+    animation: shake 0.3s ease;
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .next-btn {
+    margin-top: 20px;
+    background: #81c784;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 20px;
+    color: #fff;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .next-btn:hover {
+    background: #66bb6a;
+  }
+  .result {
+    font-size: 1.4em;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+  <h1>🐠 FishWords</h1>
+  <div class="container">
+    <div id="quiz">
+      <p class="question">Loading...</p>
+      <div class="choices"></div>
+      <button class="next-btn" style="display:none;">Next ▶</button>
+    </div>
+    <div class="result" style="display:none;"></div>
+  </div>
+
+<script>
+const quizData = [
+  // Stage 1 英→日
+  { q: "take care of", a: "世話をする", options: ["世話をする","泳ぐ","観察する","話しかける"] },
+  { q: "clownfish", a: "クマノミ", options: ["クマノミ","サメ","タコ","クラゲ"] },
+  { q: "tank", a: "水槽", options: ["水槽","海岸","ボウル","湖"] },
+  { q: "feed", a: "～にエサを与える", options: ["～にエサを与える","掃除する","作る","見る"] },
+  { q: "recently", a: "最近", options: ["最近","たいてい","突然","よく"] },
+  { q: "mood", a: "気分", options: ["気分","天気","音","におい"] },
+  { q: "seem", a: "～のように見える", options: ["～のように見える","忘れる","始める","決める"] },
+  { q: "actually", a: "実は", options: ["実は","たぶん","だから","少し"] },
+  { q: "sometimes", a: "ときどき", options: ["ときどき","まったく","すぐに","めったに"] },
+  { q: "die", a: "死ぬ", options: ["死ぬ","眠る","飛ぶ","泳ぐ"] },
+  { q: "even though", a: "〜だけれども", options: ["〜だけれども","もし〜なら","〜するまで","〜のように"] },
+  { q: "be responsible for ~", a: "〜の責任がある", options: ["〜の責任がある","〜を忘れる","〜を訪れる","〜を探す"] },
+  { q: "tough", a: "大変な", options: ["大変な","楽しい","静かな","軽い"] },
+
+  // Stage 2 本文穴埋め
+  { q: "I take care of the _____.", a: "clownfish", options: ["clownfish","tank","fish","dog"] },
+  { q: "We have lots of work, like cleaning the tanks and _____ the fish.", a: "feeding", options: ["feeding","washing","painting","fixing"] },
+  { q: "_____ , I have found something interesting.", a: "Recently", options: ["Recently","Sometimes","Actually","Even though"] },
+  { q: "Fish have _____.", a: "moods", options: ["moods","friends","colors","feelings"] },
+  { q: "In a bad _____, they won’t eat at all.", a: "mood", options: ["mood","tank","shape","time"] },
+  { q: "I joined this club because it _____ cool.", a: "seemed", options: ["seemed","was","looked","smelled"] },
+  { q: "_____ , the work is not always fun.", a: "Actually", options: ["Actually","Recently","Sometimes","Even though"] },
+  { q: "Fish _____ die, even though they looked fine the day before.", a: "sometimes", options: ["sometimes","always","never","usually"] },
+  { q: "Fish sometimes die, even though they looked fine the day before. I’m _____ for them.", a: "responsible", options: ["responsible","happy","busy","sorry"] },
+  { q: "The work is _____, but I like it.", a: "tough", options: ["tough","easy","boring","short"] }
+];
+
+let current = 0;
+let score = 0;
+const qEl = document.querySelector(".question");
+const choicesEl = document.querySelector(".choices");
+const nextBtn = document.querySelector(".next-btn");
+const resultEl = document.querySelector(".result");
+
+function showQuestion() {
+  const q = quizData[current];
+  qEl.textContent = q.q;
+  choicesEl.innerHTML = "";
+  q.options
+    .sort(() => Math.random() - 0.5)
+    .forEach(opt => {
+      const btn = document.createElement("button");
+      btn.className = "choice";
+      btn.textContent = opt;
+      btn.onclick = () => checkAnswer(btn, q.a);
+      choicesEl.appendChild(btn);
+    });
+}
+
+function checkAnswer(btn, answer) {
+  const all = document.querySelectorAll(".choice");
+  all.forEach(b => (b.disabled = true));
+  if (btn.textContent === answer) {
+    btn.classList.add("correct");
+    score++;
+    playSound(true);
+  } else {
+    btn.classList.add("wrong");
+    all.forEach(b => {
+      if (b.textContent === answer) b.classList.add("correct");
+    });
+    playSound(false);
+  }
+  nextBtn.style.display = "block";
+}
+
+function playSound(correct) {
+  const audio = new Audio(
+    correct
+      ? "https://actions.google.com/sounds/v1/cartoon/pop.ogg"
+      : "https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"
+  );
+  audio.play();
+}
+
+nextBtn.onclick = () => {
+  current++;
+  nextBtn.style.display = "none";
+  if (current < quizData.length) {
+    showQuestion();
+  } else {
+    showResult();
+  }
+};
+
+function showResult() {
+  document.getElementById("quiz").style.display = "none";
+  resultEl.style.display = "block";
+  resultEl.innerHTML = `
+    <p>🎉 終了！あなたのスコアは <b>${score} / ${quizData.length}</b></p>
+    <button class="next-btn" onclick="location.reload()">もう一度 ▶</button>
+  `;
+}
+
+showQuestion();
+</script>
+</body>
+</html>
